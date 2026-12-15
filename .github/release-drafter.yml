@@ -1,0 +1,28 @@
+name-template: '$RESOLVED_VERSION'
+tag-template: '$RESOLVED_VERSION'
+categories:
+  - title: Features
+    when:
+      labels: [feature, enhancement]
+  - title: Bug Fixes
+    when:
+      labels: [fix, bugfix, bug]
+  - title: Maintenance
+    when:
+      labels: [chore, dependencies]
+  - type: version-resolver
+    semver-increment: major
+    when:
+      label: major
+  - type: version-resolver
+    semver-increment: minor
+    when:
+      label: minor
+  - type: version-resolver
+    semver-increment: patch
+change-template: '- $TITLE (#$NUMBER) $AUTHORS'
+change-title-escapes: '\<*_&'
+template: |
+  ## Changes
+
+  $CHANGES
