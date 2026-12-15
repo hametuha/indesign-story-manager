@@ -25,6 +25,9 @@ jobs:
   publish:
     if: github.event_name == 'release'
     needs: check
+    environment:
+      name: production
+      url: ${{ github.event.release.html_url }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
