@@ -1,0 +1,61 @@
+// story-snapshot.idjs — read-only InDesign proof of concept.
+const { app, LinkStatus } = require("indesign");
+
+function linkedStories(doc) {
+  const rows = [];
+  let unreadable = 0;
+  for (let i = 0; i < doc.stories.length; i++) {
+    const story = doc.stories.item(i);
+    try {
+      const link = story.itemLink;
+      if (!link || !link.isValid || link.status === LinkStatus.LINK_EMBEDDED) continue;
+      const status = link.status;
+      const state = status === LinkStatus.NORMAL ? "最新"
+        : status === LinkStatus.LINK_OUT_OF_DATE ? "更新あり"
+        : status === LinkStatus.LINK_MISSING ? "リンク切れ"
+        : status === LinkStatus.LINK_INACCESSIBLE ? "アクセス不可" : "状態不明";
+      const pages = [];
+      for (const frame of story.textContainers) {
+        try {
+          const p = frame.parentPage;
+          if (p && p.isValid) pages.push({ name: p.name, offset: p.documentOffset });
+        } catch (_) { /* Some containers may not be on document pages. */ }
+      }
+      pages.sort((a, b) => a.offset - b.offset);
+      const first = pages[0], last = pages[pages.length - 1];
+      const range = !first ? "ページ不明" : first.offset === last.offset
+        ? first.name : first.name + "–" + last.name;
+      rows.push({ id: story.id, name: link.name, range, state,
+        first: first ? first.offset : Infinity, overset: story.overflows });
+    } catch (_) {
+      unreadable++;
+    }
+  }
+  rows.sort((a, b) => a.first === b.first ? a.id - b.id : a.first - b.first);
+  return { rows, unreadable };
+}
+
+function show(lines) {
+  const dialog = app.dialogs.add({ name: "原稿リンク一覧（試作）", canCancel: false });
+  try {
+    const col = dialog.dialogColumns.add();
+    for (const line of lines) col.staticTexts.add({ staticLabel: line });
+    dialog.show();
+  } finally {
+    dialog.destroy();
+  }
+}
+
+if (!app.documents.length) {
+  show(["InDesignドキュメントを開いてください。"]);
+} else {
+  const { rows, unreadable } = linkedStories(app.activeDocument);
+  const lines = ["リンク付きストーリー: " + rows.length + "件"];
+  for (const r of rows.slice(0, 20)) {
+    lines.push(r.name + " | " + r.range + " | " + r.state +
+      (r.overset ? " | オーバーセット" : ""));
+  }
+  if (rows.length > 20) lines.push("先頭20件のみ表示。");
+  if (unreadable) lines.push("取得できなかったストーリー: " + unreadable + "件");
+  show(lines);
+}
